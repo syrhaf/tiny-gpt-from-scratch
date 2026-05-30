@@ -1,0 +1,4 @@
+AI systems use tokens, embeddings, attention, and logits.
+Tiny models are useful for learning transformer fundamentals.
+Secure AI engineering starts with understanding model behavior.
+

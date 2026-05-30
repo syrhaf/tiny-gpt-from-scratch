@@ -1,0 +1,11 @@
+Hello world. AI is cool.
+Hello AI systems learn from tokens.
+Tiny GPT models predict the next token.
+Transformers use attention to mix context.
+Language models convert text into token IDs.
+Token IDs become embeddings.
+Embeddings move through attention and feed-forward layers.
+The model learns by comparing logits with next-token targets.
+AI engineering is about clear systems, careful experiments, and readable code.
+Security work begins with understanding how language models process prompts.
+
