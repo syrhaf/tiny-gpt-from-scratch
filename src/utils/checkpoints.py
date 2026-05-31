@@ -23,11 +23,19 @@ def save_checkpoint(
     # Learning note:
     # A useful checkpoint is more than weights. It also stores the model config
     # and vocabulary so inference can rebuild the same architecture later.
+    vocabulary_data = None
+    if vocabulary is not None:
+        vocabulary_data = vocabulary.to_dict()
+
+    extra_data = {}
+    if extra is not None:
+        extra_data = extra
+
     payload = {
         "model_state_dict": model.state_dict(),
         "model_config": model.config.to_dict(),
-        "vocabulary": vocabulary.to_dict() if vocabulary is not None else None,
-        "extra": extra or {},
+        "vocabulary": vocabulary_data,
+        "extra": extra_data,
     }
     torch.save(payload, checkpoint_path)
 
@@ -39,9 +47,14 @@ def load_checkpoint(path: str | Path, map_location: str = "cpu") -> tuple[TinyGP
     # map_location="cpu" makes checkpoints portable even if they were trained on
     # a GPU machine and later opened on a laptop.
     payload = torch.load(path, map_location=map_location)
-    config = TinyGPTConfig.from_dict(payload["model_config"])
+
+    model_config_data = payload["model_config"]
+    config = TinyGPTConfig.from_dict(model_config_data)
+
     model = TinyGPT(config)
-    model.load_state_dict(payload["model_state_dict"])
+
+    model_state = payload["model_state_dict"]
+    model.load_state_dict(model_state)
     model.eval()
 
     vocabulary_data = payload.get("vocabulary")

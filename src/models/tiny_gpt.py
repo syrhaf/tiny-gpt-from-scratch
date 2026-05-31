@@ -25,16 +25,16 @@ class TinyGPT(nn.Module):
         # Learning note:
         # Stacking blocks lets the model build richer context. Early layers learn
         # simple relationships; later layers can combine those into stronger patterns.
-        self.blocks = nn.ModuleList(
-            [
-                TransformerBlock(
-                    embedding_dim=config.embedding_dim,
-                    block_size=config.block_size,
-                    dropout=config.dropout,
-                )
-                for _ in range(config.num_layers)
-            ]
-        )
+        transformer_blocks = []
+        for layer_index in range(config.num_layers):
+            block = TransformerBlock(
+                embedding_dim=config.embedding_dim,
+                block_size=config.block_size,
+                dropout=config.dropout,
+            )
+            transformer_blocks.append(block)
+
+        self.blocks = nn.ModuleList(transformer_blocks)
         self.final_norm = nn.LayerNorm(config.embedding_dim)
 
         # Learning note:
@@ -51,7 +51,10 @@ class TinyGPT(nn.Module):
         """Return logits, optional loss, and optional attention weights."""
 
         if token_ids.ndim == 1:
-            token_ids = token_ids.unsqueeze(0)
+            # The model expects a batch dimension. A single sequence like [1, 2, 3]
+            # becomes [[1, 2, 3]] so the shape is [batch, sequence].
+            batch_dimension = 0
+            token_ids = token_ids.unsqueeze(batch_dimension)
 
         batch_size, sequence_length = token_ids.shape
         if sequence_length > self.config.block_size:
@@ -61,12 +64,15 @@ class TinyGPT(nn.Module):
             )
 
         positions = torch.arange(sequence_length, device=token_ids.device)
-        positions = positions.unsqueeze(0).expand(batch_size, sequence_length)
+        positions = positions.unsqueeze(0)
+        positions = positions.expand(batch_size, sequence_length)
 
         # Learning note:
         # The model starts with token meaning plus token position. After this line,
         # each item has shape [batch, sequence, embedding_dim].
-        hidden_states = self.token_embedding(token_ids) + self.position_embedding(positions)
+        token_vectors = self.token_embedding(token_ids)
+        position_vectors = self.position_embedding(positions)
+        hidden_states = token_vectors + position_vectors
         attention_maps = []
 
         for block in self.blocks:
@@ -88,13 +94,22 @@ class TinyGPT(nn.Module):
             # Cross entropy compares all predicted next-token logits with the true
             # next-token IDs. Flattening lets PyTorch treat every position as one
             # training example.
+            vocab_size = logits.size(-1)
+            let_pytorch_count_rows = -1
+            flat_logits = logits.reshape(let_pytorch_count_rows, vocab_size)
+            flat_targets = targets.reshape(let_pytorch_count_rows)
+
             loss = F.cross_entropy(
-                logits.view(-1, logits.size(-1)),
-                targets.view(-1),
+                flat_logits,
+                flat_targets,
             )
+
+        attention_output = None
+        if return_attention:
+            attention_output = attention_maps
 
         return {
             "logits": logits,
             "loss": loss,
-            "attention": attention_maps if return_attention else None,
+            "attention": attention_output,
         }

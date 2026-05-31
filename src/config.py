@@ -26,7 +26,21 @@ class TinyGPTConfig:
     def from_dict(cls, values: dict) -> "TinyGPTConfig":
         """Create a config from data loaded from a checkpoint."""
 
-        return cls(**values)
+        vocab_size = values["vocab_size"]
+        block_size = values["block_size"]
+        embedding_dim = values["embedding_dim"]
+        num_layers = values["num_layers"]
+        dropout = values["dropout"]
+
+        config = cls(
+            vocab_size=vocab_size,
+            block_size=block_size,
+            embedding_dim=embedding_dim,
+            num_layers=num_layers,
+            dropout=dropout,
+        )
+
+        return config
 
 
 @dataclass
@@ -40,4 +54,3 @@ class TrainingConfig:
     eval_batches: int = 20
     checkpoint_path: str = "checkpoints/tiny_gpt.pt"
     seed: int = 42
-

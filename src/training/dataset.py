@@ -51,10 +51,24 @@ class TextDataset:
         # Same text, shifted by one position. That is next-token prediction.
         max_start = len(self.data) - self.block_size - 1
         starts = torch.randint(0, max_start + 1, (batch_size,), device=self.device)
-        inputs = torch.stack(
-            [self.data[start : start + self.block_size] for start in starts]
-        )
-        targets = torch.stack(
-            [self.data[start + 1 : start + self.block_size + 1] for start in starts]
-        )
+
+        input_examples = []
+        target_examples = []
+
+        for start in starts:
+            input_start = start
+            input_end = start + self.block_size
+
+            target_start = start + 1
+            target_end = start + self.block_size + 1
+
+            input_example = self.data[input_start:input_end]
+            target_example = self.data[target_start:target_end]
+
+            input_examples.append(input_example)
+            target_examples.append(target_example)
+
+        inputs = torch.stack(input_examples)
+        targets = torch.stack(target_examples)
+
         return inputs, targets

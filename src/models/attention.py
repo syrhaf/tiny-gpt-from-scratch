@@ -32,7 +32,12 @@ class CausalSelfAttention(nn.Module):
         # The lower-triangular mask is what makes this GPT-style. A token can see
         # earlier tokens, but it cannot peek at future targets during training.
         mask = torch.tril(torch.ones(block_size, block_size))
-        self.register_buffer("causal_mask", mask.view(1, block_size, block_size))
+
+        # The model receives data in batches, so the mask also needs a batch-like
+        # dimension at the front: [1, block_size, block_size].
+        batch_dimension = 0
+        mask = mask.unsqueeze(batch_dimension)
+        self.register_buffer("causal_mask", mask)
 
     def forward(
         self,
@@ -50,10 +55,15 @@ class CausalSelfAttention(nn.Module):
         # Learning note:
         # Matrix multiplication compares every query with every key. The result is
         # a score table: "how much should token i pay attention to token j?"
-        attention_scores = queries @ keys.transpose(-2, -1)
+        last_two_dimensions = -2
+        last_dimension = -1
+        transposed_keys = keys.transpose(last_two_dimensions, last_dimension)
+        attention_scores = queries @ transposed_keys
         attention_scores = attention_scores / math.sqrt(embedding_dim)
 
-        mask = self.causal_mask[:, :sequence_length, :sequence_length]
+        batch_slice = slice(None)
+        sequence_slice = slice(0, sequence_length)
+        mask = self.causal_mask[batch_slice, sequence_slice, sequence_slice]
         attention_scores = attention_scores.masked_fill(mask == 0, float("-inf"))
 
         # Learning note:

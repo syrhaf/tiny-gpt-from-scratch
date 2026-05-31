@@ -33,12 +33,19 @@ def estimate_loss(
     # This is faster and avoids accidentally updating the model while measuring it.
     model.eval()
     losses = []
-    for _ in range(eval_batches):
+
+    for batch_number in range(eval_batches):
         inputs, targets = dataset.get_batch(batch_size)
         output = model(inputs, targets=targets)
         losses.append(output["loss"].item())
+
     model.train()
-    return sum(losses) / len(losses)
+
+    total_loss = sum(losses)
+    number_of_losses = len(losses)
+    average_loss = total_loss / number_of_losses
+
+    return average_loss
 
 
 def train_model(

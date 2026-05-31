@@ -60,7 +60,13 @@ class WordTokenizer:
                 self.vocabulary.unknown_token,
                 self.vocabulary.end_token,
             }
-            tokens = [token for token in tokens if token not in special]
+
+            clean_tokens = []
+            for token in tokens:
+                if token not in special:
+                    clean_tokens.append(token)
+
+            tokens = clean_tokens
         return self._join_tokens(tokens)
 
     @staticmethod

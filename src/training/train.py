@@ -39,7 +39,11 @@ def main() -> None:
         dropout=0.1,
     )
 
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if torch.cuda.is_available():
+        device = "cuda"
+    else:
+        device = "cpu"
+
     model = TinyGPT(model_config).to(device)
 
     # Learning note:

@@ -24,24 +24,45 @@ def generate_token_ids(
     device = next(model.parameters()).device
     generated = torch.tensor([seed_ids], dtype=torch.long, device=device)
 
-    for _ in range(max_new_tokens):
+    for generation_step in range(max_new_tokens):
         # Learning note:
         # GPT generation is autoregressive: predict one token, append it, then use
         # the longer sequence to predict the next token.
-        context = generated[:, -model.config.block_size :]
-        logits = model(context)["logits"][:, -1, :]
+        context_start = -model.config.block_size
+
+        # This keeps only the latest tokens that fit inside the model's block size.
+        # The colon means "take all batches"; context_start: means "from here to end".
+        context = generated[:, context_start:]
+
+        model_output = model(context)
+        all_logits = model_output["logits"]
+        last_token_position = -1
+
+        # We only sample from the final position because that is the model's
+        # prediction for the next token after the prompt.
+        logits = all_logits[:, last_token_position, :]
 
         # Learning note:
         # Temperature controls randomness. Lower values make choices sharper;
         # higher values make the model explore more.
-        logits = logits / max(temperature, 1e-6)
+        minimum_temperature = 1e-6
+        safe_temperature = max(temperature, minimum_temperature)
+        logits = logits / safe_temperature
 
         if top_k is not None:
             # Learning note:
             # top_k sampling keeps only the strongest candidate tokens. This often
             # makes tiny models generate less chaotic text.
-            values, _ = torch.topk(logits, k=min(top_k, logits.size(-1)))
-            logits[logits < values[:, [-1]]] = float("-inf")
+            vocab_size = logits.size(-1)
+            number_of_tokens_to_keep = min(top_k, vocab_size)
+            top_values, _top_indices = torch.topk(logits, k=number_of_tokens_to_keep)
+
+            last_kept_token_position = -1
+            lowest_top_value = top_values[:, last_kept_token_position]
+            lowest_top_value = lowest_top_value.unsqueeze(1)
+
+            logits_that_are_too_small = logits < lowest_top_value
+            logits[logits_that_are_too_small] = float("-inf")
 
         probabilities = F.softmax(logits, dim=-1)
 
@@ -51,7 +72,10 @@ def generate_token_ids(
         next_id = torch.multinomial(probabilities, num_samples=1)
         generated = torch.cat([generated, next_id], dim=1)
 
-    return generated[0].tolist()
+    first_sequence = generated[0]
+    generated_token_ids = first_sequence.tolist()
+
+    return generated_token_ids
 
 
 def generate_text(
